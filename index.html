@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>今日はこれでいいや</title>
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#fdf6f8;--fg:#2a1f26;--card:#fff;--line:#e8d3dc;--accent:#e0457b;--sub:#7a6570;--chip:#f6e4ea}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#161015;--fg:#f4e9ee;--card:#221a21;--line:#3a2b36;--accent:#ff5c93;--sub:#b39ba8;--chip:#2e2230}}
+:root[data-theme="dark"]{--bg:#161015;--fg:#f4e9ee;--card:#221a21;--line:#3a2b36;--accent:#ff5c93;--sub:#b39ba8;--chip:#2e2230}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;max-width:520px;margin-inline:auto;padding:16px}
+h1{font-size:20px;margin:4px 0 12px;text-align:center}
+.box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:12px}
+.lb{font-size:12px;color:var(--sub);margin-bottom:6px}
+.row{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:var(--chip);color:var(--fg);border-radius:999px;padding:7px 12px;font-size:14px;cursor:pointer}
+.chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+#genre{max-height:260px;overflow-y:auto}
+.tabs{display:flex;gap:6px;margin-bottom:12px}
+.tab{flex:1;padding:12px 0;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:12px;font-size:16px;font-weight:700;cursor:pointer}
+.tab.on{background:var(--accent);border-color:var(--accent);color:#fff}
+#pull{width:100%;padding:16px;font-size:18px;font-weight:700;border:0;border-radius:14px;background:var(--accent);color:#fff;cursor:pointer}
+#pull:disabled{opacity:.6}
+#stage{min-height:190px;display:flex;align-items:center;justify-content:center;text-align:center}
+.cap{font-size:64px;animation:shake .5s infinite}
+@keyframes shake{0%,100%{transform:rotate(-12deg)}50%{transform:rotate(12deg)}}
+.res{width:100%;border:2px solid var(--accent);border-radius:14px;padding:14px;animation:pop .4s}
+@keyframes pop{from{transform:scale(.8);opacity:0}to{transform:scale(1);opacity:1}}
+.rar{font-size:28px;font-weight:800;color:var(--accent)}
+.tags{margin:6px 0 10px;color:var(--sub);font-size:14px}
+.ttl{font-size:16px;font-weight:700;color:var(--fg);margin:6px 0}
+.go{display:inline-block;background:var(--accent);color:#fff;text-decoration:none;padding:12px 20px;border-radius:12px;font-weight:700}
+.note{font-size:12px;color:var(--sub);margin-top:8px}
+#hist a{display:block;font-size:13px;color:var(--fg);padding:5px 0;border-bottom:1px solid var(--line);text-decoration:none}
+details summary{font-size:13px;color:var(--sub);cursor:pointer}
+textarea{width:100%;background:var(--chip);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:8px;font-size:13px;margin-top:8px}
+#gate{position:fixed;inset:0;background:var(--bg);z-index:9;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center}
+#gate .in{max-width:360px}
+.sec{background:transparent;border:1px solid var(--line);color:var(--fg);padding:12px 18px;border-radius:12px;font-size:15px;margin:6px;cursor:pointer}
+</style>
+</head>
+<body>
+<div id="gate"><div class="in">
+<h1>18歳以上限定</h1>
+<p>このページは成人向け作品の検索ページへ移動します。18歳以上の方のみご利用ください。</p>
+<button class="chip on" id="yes" style="font-size:16px;padding:12px 22px">18歳以上です</button>
+<button class="sec" id="no">やめる</button>
+</div></div>
+
+<h1>🎰 今日はこれでいいや</h1>
+
+<div class="tabs" id="tabs"></div>
+
+<div class="box"><div class="lb">サイト</div><div class="row" id="site"></div></div>
+<div class="box"><div class="lb" id="glb">ジャンル（複数可・未選択で全部から）</div><div class="row" id="genre"></div></div>
+<div class="box"><div class="lb">AI生成作品</div><div class="row" id="ai"></div><div class="note" id="ainote"></div></div>
+
+<button id="pull">ガチャを回す！</button>
+
+<div class="box" id="stage" style="margin-top:12px"><span class="lb">回すとここに結果が出ます</span></div>
+
+<div class="box"><div class="lb">履歴（タップで再訪）</div><div id="hist"></div></div>
+
+<div class="box"><details><summary>手動の作品リスト（任意）</summary>
+<div class="lb" style="margin-top:8px">1行1作品「タイトル | URL」。現在のタブの抽選に混ざります</div>
+<textarea id="list" rows="4"></textarea>
+<div style="margin-top:6px"><button class="chip" id="save">保存</button> <span id="cnt" class="lb"></span></div>
+<div class="lb" id="wcnt" style="margin-top:6px"></div></details></div>
+
+<script>
+const SITES={dl:"DLsite",fc:"FC2"};
+const TABS={
+ av:{n:"AV",g:["人妻","熟女","お姉さん","ギャル","OL","秘書","ナース","アイドル","メイド","コスプレ","巨乳","水着","温泉","旅行","素人","ドラマ","ハーレム","スーツ","メガネ","黒髪","金髪","イチャラブ"]},
+ manga:{n:"漫画",g:["純愛","ラブコメ","イチャラブ","甘々","ほのぼの","お姉さん","人妻","ギャル","メイド","巫女","和服","百合","ハーレム","ファンタジー","異世界","エルフ","獣耳","サキュバス","人外娘","コスプレ","SF","コメディ","ホラー"]},
+ game:{n:"ゲーム",g:["RPG","ADV","シミュレーション","育成","パズル","アクション","ローグライク","脱出","ホラー","ミステリー","ファンタジー","異世界","SF","ロボ","和風","ハーレム","エルフ","サキュバス","ヴァンパイア","人外娘","ツンデレ","ヤンデレ"]}
+};
+const BODY=["貧乳","爆乳","巨尻","むっちり","スレンダー","褐色","色白","筋肉","ボーイッシュ","ポニテ","ツインテ","黒ギャル","ロング"];
+const SITU=["同棲","不倫","年の差","先輩","後輩","上司","隣人","夫婦","新婚","マッサージ","エステ","混浴","旅館","撮影","配信","海","プール","田舎","夏","逆ナン","ナンパ","ハメ撮り","癒し","甘やかし","ドS","ドM"];
+const CHAR=["魔女","女騎士","姫","忍者","くノ一","悪魔","天使","オーク","スライム","吸血鬼","幽霊","猫耳","狐","鬼","ドラゴン","ロボ娘","アンドロイド","宇宙","異種族","ダークエルフ"];
+const GG=["経営","農場","探索","格闘","麻雀","カード","タワーディフェンス","ノベル","3D","VR","Live2D","放置"];
+TABS.av.g.push(...BODY,...SITU);
+TABS.manga.g.push(...BODY,...SITU,...CHAR);
+TABS.game.g.push(...BODY,...CHAR,...GG);
+const ADD=["調教","怪異","劣等感","眼鏡","レズ","BL"];
+for(const k in TABS)TABS[k].g.push(...ADD);
+const BLOCK=new Set(["催眠","洗脳","監禁","レイプ"]);
+function mergeGenres(){
+  Object.keys(TABS).forEach(t=>{
+    const seen=new Set(TABS[t].g);
+    WORKS.filter(w=>w.type===t).forEach(w=>(w.genres||[]).forEach(g=>{if(!seen.has(g)&&!BLOCK.has(g)){seen.add(g);TABS[t].g.push(g);}}));
+  });
+}
+const AIM={inc:"AIも含む",exc:"AIを除く",only:"AI生成のみ"};
+const st={site:"dl",tab:"av",ai:"inc",sel:{av:new Set(),manga:new Set(),game:new Set()}};
+let WORKS=[];
+const EXCL=/ロリ|口リ|ショタ|幼|児童|JK|JC|JS|J[〇○◯]|ＪＫ|学園|生徒|小学|中学|高校|[〇○◯]学|[〇○◯]校|女子校|未成年|メ[〇○◯]ガキ|レ[〇○◯]プ|レイプ|強[〇○◯]|凌[〇○◯]|輪[〇○◯]|相姦|近親|実の母|実母|義母|継母|義妹|義姉|義弟|義兄|義父|母子|姉弟|兄妹/i;
+const $=id=>document.getElementById(id);
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+try{fetch("works.json").then(r=>r.ok?r.json():null).then(d=>{if(d&&Array.isArray(d.works)){WORKS=d.works.filter(w=>!EXCL.test(w.title));mergeGenres();render();}}).catch(()=>{});}catch(e){}
+
+function chips(el,items,isOn,onClick){
+  el.innerHTML="";
+  items.forEach(([k,v])=>{const b=document.createElement("button");b.className="chip"+(isOn(k)?" on":"");b.textContent=v;b.onclick=()=>{onClick(k);};el.appendChild(b);});
+}
+function render(){
+  const t=$("tabs");t.innerHTML="";
+  Object.keys(TABS).forEach(k=>{const b=document.createElement("button");b.className="tab"+(st.tab===k?" on":"");b.textContent=TABS[k].n;b.onclick=()=>{st.tab=k;render();};t.appendChild(b);});
+  chips($("site"),Object.entries(SITES),k=>st.site===k,k=>{st.site=k;render();});
+  const s=st.sel[st.tab];
+  chips($("genre"),TABS[st.tab].g.map(g=>[g,g]),k=>s.has(k),k=>{s.has(k)?s.delete(k):s.add(k);render();});
+  chips($("ai"),Object.entries(AIM),k=>st.ai===k,k=>{st.ai=k;render();});
+  $("glb").textContent=TABS[st.tab].n+"のジャンル（複数可・未選択で全部から）";
+  $("ainote").textContent=st.ai==="exc"?"作品リストから抽選する時だけ除外できます（タイトルの表記で判定）。検索ページに飛ぶ時は混ざる場合があります。":"";
+  info();
+}
+function info(){const n=WORKS.filter(w=>w.type===st.tab).length;$("wcnt").textContent="取得済み作品データ（"+TABS[st.tab].n+"）: "+n+"件";}
+
+const AIRE=/AI生成|生成AI|AI画像|AIイラスト|AI作|NovelAI|Stable ?Diffusion|【AI/i;
+const isAI=w=>w.ai===true||AIRE.test(w.title);
+
+function getManual(){let raw="";try{raw=localStorage.getItem("wg_list")||"";}catch(e){}
+  return raw.split("\n").map(l=>{const i=l.lastIndexOf("|");if(i<0)return null;const title=l.slice(0,i).trim(),url=l.slice(i+1).trim();
+    if(!title||!/^https:\/\/([\w.-]+\.)?(dlsite\.com|fc2\.com)\//.test(url))return null;
+    return{title,url,site:url.includes("dlsite.com")?"dl":"fc",manual:true};}).filter(Boolean);}
+
+function buildUrl(site,tab,genre,page,ai){
+  const kw=genre+(ai==="only"?" AI生成":"");
+  if(site==="dl"){return `https://www.dlsite.com/maniax/fsr/=/language/jp/keyword/${encodeURIComponent(kw)}/work_type_category%5B0%5D/${tab==="game"?"game":"comic"}/order%5B0%5D/trend/page/${page}`;}
+  const extra=tab==="av"?"":(tab==="game"?" ゲーム":" 漫画");
+  return `https://adult.contents.fc2.com/search/?keyword=${encodeURIComponent(kw+extra)}&page=${page}`;
+}
+const rarity=()=>{const r=Math.random();return r<.03?"SSR":r<.15?"SR":r<.5?"R":"N";};
+
+$("pull").onclick=()=>{
+  const btn=$("pull");btn.disabled=true;
+  $("stage").innerHTML='<div class="cap">🎰</div>';
+  setTimeout(()=>{
+    const tab=st.tab,sel=[...st.sel[tab]];
+    let site=st.site,note="";
+    if(tab==="av"&&site==="dl"){site="fc";note="DLsiteには実写AVが無いため、FC2で開きます。";}
+    let pool=WORKS.filter(w=>w.type===tab).concat(getManual());
+    pool=pool.filter(w=>w.site===site);
+    if(sel.length)pool=pool.filter(w=>w.manual||(w.genres||[]).some(g=>sel.includes(g)));
+    if(st.ai==="exc")pool=pool.filter(w=>!isAI(w));
+    if(st.ai==="only")pool=pool.filter(isAI);
+    const rar=rarity();
+    if(pool.length){
+      const w=pick(pool);
+      $("stage").innerHTML=`<div class="res"><div class="rar">${rar}</div><div class="ttl">${esc(w.title)}</div><div class="tags">${SITES[site]} / ${TABS[tab].n}${isAI(w)?" / AI生成":""}</div><a class="go" href="${esc(w.url)}" target="_blank" rel="noopener noreferrer">新しいタブで開く</a><div class="note">${note}</div></div>`;
+      pushHist(`${rar} ${w.title}`,w.url);btn.disabled=false;return;
+    }
+    const genre=sel.length?pick(sel):pick(TABS[tab].g);
+    const page=1+Math.floor(Math.random()*5);
+    const url=buildUrl(site,tab,genre,page,st.ai);
+    $("stage").innerHTML=`<div class="res"><div class="rar">${rar}</div><div class="tags">${SITES[site]} / ${TABS[tab].n} / ${esc(genre)}（${page}ページ目）</div><a class="go" href="${esc(url)}" target="_blank" rel="noopener noreferrer">検索ページを新しいタブで開く</a><div class="note">${note}作品データが無いので検索ページへ飛びます。</div></div>`;
+    pushHist(`${rar} ${SITES[site]}・${TABS[tab].n}・${genre}`,url);btn.disabled=false;
+  },1200);
+};
+
+function pushHist(t,u){try{const h=JSON.parse(localStorage.getItem("wg_hist")||"[]");h.unshift({t,u});localStorage.setItem("wg_hist",JSON.stringify(h.slice(0,10)));}catch(e){}renderHist();}
+function renderHist(){
+  let h=[];try{h=JSON.parse(localStorage.getItem("wg_hist")||"[]");}catch(e){}
+  $("hist").innerHTML=h.length?"":'<span class="lb">まだありません</span>';
+  h.forEach(x=>{const a=document.createElement("a");a.href=x.u;a.target="_blank";a.rel="noopener noreferrer";a.textContent=x.t;$("hist").appendChild(a);});
+}
+try{$("list").value=localStorage.getItem("wg_list")||"";}catch(e){}
+function cnt(){$("cnt").textContent=getManual().length+"件";}
+$("save").onclick=()=>{try{localStorage.setItem("wg_list",$("list").value);}catch(e){}cnt();};
+$("yes").onclick=()=>{$("gate").style.display="none";try{sessionStorage.setItem("wg_ok","1");}catch(e){}};
+$("no").onclick=()=>{location.href="https://www.google.com/";};
+try{if(sessionStorage.getItem("wg_ok")==="1")$("gate").style.display="none";}catch(e){}
+cnt();renderHist();render();
+</script>
+</body>
+</html>
