@@ -82,18 +82,21 @@ const st={tab:"manga",ai:"inc",q:"",sel:{manga:new Set(),game:new Set()}};
 const BLOCK=new Set(["催眠","洗脳","監禁","レイプ"]);
 const EXCL=/ロリ|口リ|ショタ|幼|児童|JK|JC|JS|J[〇○◯]|ＪＫ|学園|生徒|小学|中学|高校|[〇○◯]学|[〇○◯]校|女子校|未成年|メ[〇○◯]ガキ|レ[〇○◯]プ|レイプ|強[〇○◯]|凌[〇○◯]|輪[〇○◯]|相姦|近親|実の母|実母|義母|継母|義妹|義姉|義弟|義兄|義父|母子|姉弟|兄妹/i;
 const AIRE=/AI生成|生成AI|AI画像|AIイラスト|AI作|NovelAI|Stable ?Diffusion|【AI/i;
+const EXCLG=/ロリ|ショタ|学園|学校|学生|制服|JK|近親|相姦|レイプ|強制|無理矢理|催眠|洗脳|監禁|睡眠/;
 let WORKS=[];
 const $=id=>document.getElementById(id);
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const isAI=w=>w.ai===true||AIRE.test(w.title);
 
-try{fetch("works.json").then(r=>r.ok?r.json():null).then(d=>{if(d&&Array.isArray(d.works)){WORKS=d.works.filter(w=>w.site==="dl"&&!EXCL.test(w.title));mergeGenres();render();}}).catch(()=>{});}catch(e){}
+try{fetch("works.json").then(r=>r.ok?r.json():null).then(d=>{if(d&&Array.isArray(d.works)){WORKS=d.works.filter(w=>w.site==="dl"&&!EXCL.test(w.title)&&!(w.genres||[]).some(g=>EXCLG.test(g)));mergeGenres();render();}}).catch(()=>{});}catch(e){}
 
 function mergeGenres(){
   Object.keys(TABS).forEach(t=>{
-    const seen=new Set(TABS[t].g);
-    WORKS.filter(w=>w.type===t).forEach(w=>(w.genres||[]).forEach(g=>{if(!seen.has(g)&&!BLOCK.has(g)){seen.add(g);TABS[t].g.push(g);}}));
+    const cnt={};
+    WORKS.filter(w=>w.type===t).forEach(w=>(w.genres||[]).forEach(g=>{if(!BLOCK.has(g))cnt[g]=(cnt[g]||0)+1;}));
+    const arr=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]);
+    if(arr.length){TABS[t].g=arr;TABS[t].c=cnt;}
   });
 }
 function mk(el,items,on,click,cls){
@@ -104,8 +107,8 @@ function render(){
   mk($("tabs"),Object.entries(TABS).map(([k,v])=>[k,v.n]),k=>st.tab===k,k=>{st.tab=k;st.q="";$("gf").value="";render();},"tab");
   const s=st.sel[st.tab],q=st.q.trim();
   let list=TABS[st.tab].g.filter(g=>!q||g.toLowerCase().includes(q.toLowerCase()));
-  list=[...list.filter(g=>s.has(g)),...list.filter(g=>!s.has(g))];
-  mk($("genre"),list.map(g=>[g,g]),k=>s.has(k),k=>{s.has(k)?s.delete(k):s.add(k);render();},"chip");
+  list=[...list.filter(g=>s.has(g)),...list.filter(g=>!s.has(g)).slice(0,q?400:60)];
+  mk($("genre"),list.map(g=>[g,g+(TABS[st.tab].c&&TABS[st.tab].c[g]?" "+TABS[st.tab].c[g]:"")]),k=>s.has(k),k=>{s.has(k)?s.delete(k):s.add(k);render();},"chip");
   $("gcnt").textContent=s.size?("（"+s.size+"個選択中）"):"（未選択＝全部から）";
   mk($("ai"),Object.entries(AIM),k=>st.ai===k,k=>{st.ai=k;render();},"");
 }
@@ -130,7 +133,7 @@ $("pull").onclick=()=>{
     if(st.ai==="only")pool=pool.filter(isAI);
     if(pool.length){
       const w=pick(pool);
-      $("stage").innerHTML=`<div class="res"><span class="rar">${rar}</span><div class="ttl">${esc(w.title)}</div><div class="tags">${TABS[tab].n} ／ ${esc((w.genres||[]).slice(0,4).join("・"))}${isAI(w)?" ／ AI生成":""}</div><a class="go" href="${esc(w.url)}" target="_blank" rel="noopener noreferrer">新しいタブで開く</a><div class="note">${pool.length}件から抽選</div></div>`;
+      $("stage").innerHTML=`<div class="res"><span class="rar">${rar}</span><div class="ttl">${esc(w.title)}</div><div class="tags">${TABS[tab].n} ／ ${esc((w.genres||[]).slice(0,4).join("・"))}${isAI(w)?" ／ AI生成":""}${w.star?" ／ ★"+Number(w.star).toFixed(1):""}</div><a class="go" href="${esc(w.url)}" target="_blank" rel="noopener noreferrer">新しいタブで開く</a><div class="note">${pool.length}件から抽選</div></div>`;
       pushHist(`${rar} ${w.title}`,w.url);
     }else{
       const genre=sel.length?pick(sel):pick(TABS[tab].g),url=buildUrl(tab,genre,st.ai);
